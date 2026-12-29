@@ -34,3 +34,44 @@ def find_items(query, items, names):
             partial.append(item_id)
 
     return exact or partial[:5]
+
+def format_tasks(tasks, names, traders, items, item_names):
+    trader = traders[tasks["trader"]]
+    reply = names.get(tasks["name"], tasks["normalizedName"]) + "\n"
+    reply += f"level: {tasks['minPlayerLevel']}\n"
+    reply += "Trader: " + trader["normalizedName"].title() + "\n"
+
+    for objective in tasks["objectives"]:
+        reply += "  - " + names.get(objective["description"], "unknown") + "\n"
+
+    rewards = tasks["finishRewards"]
+    reply += "Rewards:\n"
+    reply += f"  XP: {tasks['experience']:,}\n"
+
+    for rep in rewards["traderStanding"]:
+        who = traders[rep["trader"]]["normalizedName"].title()
+        reply += f"  {who} rep: {rep['standing']:+}\n"
+
+    for reward in rewards["items"]:
+        item = items[reward["item"]]                  # which key holds the ID?
+        name = item_names.get(item["shortName"], "unknown")
+        reply += f"  {reward['count']}x {name}\n"
+
+    reply += "Wiki: " + tasks["wikiLink"] + "\n"
+
+    return reply
+
+
+def find_tasks(query, tasks, names):
+    typed = query.lower().strip()
+    search = typed.replace(" ", "-")
+    exact, partial = [], []
+
+    for task_id, task in tasks.items():
+        short_task_name = names.get(task["name"], "").lower()
+        if typed == short_task_name or search == task["normalizedName"]:
+            exact.append(task_id)
+        elif search in task["normalizedName"] or typed in short_task_name:
+            partial.append(task_id)
+
+    return exact or partial[:5]
