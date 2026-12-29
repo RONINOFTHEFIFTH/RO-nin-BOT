@@ -1,8 +1,10 @@
 import os
 import discord
 import random
+import tarkovfunctions as tarkov
 from discord import app_commands
 from dotenv import load_dotenv
+
 
 load_dotenv()
 TOKEN = os.getenv('DISCORD_TOKEN')
@@ -61,6 +63,27 @@ async def roll(interaction: discord.Interaction, sides: int = 6):
             await interaction.followup.send(f"pretty good roll {interaction.user.mention}")
         else:
             await interaction.followup.send(f"whatever y'all were rolling for, {interaction.user.mention} just got a {dice_roll}, pack it up.")
+
+@bot.tree.command(name="price", description="Look up a Tarkov item price")
+async def price(interaction: discord.Interaction, item_name: str):
+    await interaction.response.defer()   # "thinking...", the download can be slow
+
+    regular = (await tarkov.fetch("regular/items"))["items"]
+    season = (await tarkov.fetch("pvp-season/items"))["items"]
+    names = await tarkov.fetch("regular/items_en")
+
+    matches = tarkov.find_items(item_name, regular, names)
+    if not matches:
+        await interaction.followup.send("No item found")
+        return
+
+    reply = ""
+    for item_id in matches:
+        item = regular[item_id]
+        reply += names.get(item["name"], item["normalizedName"]) + "\n"
+        # YOUR TURN: add the Regular and Season price lines
+
+    await interaction.followup.send(reply)
 
 
 bot.run(TOKEN)
