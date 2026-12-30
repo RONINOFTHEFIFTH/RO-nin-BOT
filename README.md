@@ -1,4 +1,4 @@
-# RONIN-bot
+# RO(nin)BOT
 A bot that Im learning more python with and making some cool functional stuff for me and my friends in discord
 
 ## Commands
