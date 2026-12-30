@@ -1,8 +1,11 @@
 import os
+from tkinter.font import names
 import discord
 import random
+import tarkovfunctions as tarkov
 from discord import app_commands
 from dotenv import load_dotenv
+
 
 load_dotenv()
 TOKEN = os.getenv('DISCORD_TOKEN')
@@ -61,6 +64,46 @@ async def roll(interaction: discord.Interaction, sides: int = 6):
             await interaction.followup.send(f"pretty good roll {interaction.user.mention}")
         else:
             await interaction.followup.send(f"whatever y'all were rolling for, {interaction.user.mention} just got a {dice_roll}, pack it up.")
+
+@bot.tree.command(name="tarkprice", description="Look up a Tarkov item price")
+async def price(interaction: discord.Interaction, item_name: str):
+    await interaction.response.defer()   # "thinking...", the download can be slow
+
+    regular = (await tarkov.fetch("regular/items"))["items"]
+    season = (await tarkov.fetch("pvp-season/items"))["items"]
+    names = await tarkov.fetch("regular/items_en")
+
+    matches = tarkov.find_items(item_name, regular, names)
+    if not matches:
+        await interaction.followup.send("No item found")
+        return
+
+    reply = ""
+    for item_id in matches:
+        item = regular[item_id]
+        reply += names.get(item["name"], item["normalizedName"]) + "\n"
+        reply += "  Regular: " + tarkov.format_price(item) + "\n"
+        reply += "  Season:  " + tarkov.format_price(season.get(item_id)) + "\n"
+
+
+    await interaction.followup.send(reply)
+
+@bot.tree.command(name="tarkquest", description="Look up a Tarkov quest")
+async def quest(interaction: discord.Interaction, quest_name: str):
+    await interaction.response.defer()
+
+    tasks = (await tarkov.fetch("regular/tasks"))["tasks"]
+    names = await tarkov.fetch("regular/tasks_en")
+    traders = await tarkov.fetch("regular/traders")
+    items = (await tarkov.fetch("regular/items"))["items"]
+    item_names = await tarkov.fetch("regular/items_en")
+    matches = tarkov.find_tasks(quest_name, tasks, names)
+    if not matches:
+        await interaction.followup.send("No quest found")
+        return
+
+    for task_id in matches:
+        await interaction.followup.send(tarkov.format_tasks(tasks[task_id], names, traders, items, item_names))
 
 
 bot.run(TOKEN)
