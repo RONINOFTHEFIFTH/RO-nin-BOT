@@ -38,8 +38,8 @@ def find_items(query, items, names):
 def format_tasks(tasks, names, traders, items, item_names):
     trader = traders[tasks["trader"]]
     reply = names.get(tasks["name"], tasks["normalizedName"]) + "\n"
-    reply += f"level: {tasks['minPlayerLevel']}\n"
-    reply += "Trader: " + trader["normalizedName"].title() + "\n"
+    reply += f"Required level: {tasks['minPlayerLevel']}\n"
+    reply += "From Trader: " + trader["normalizedName"].title() + "\n"
 
     for objective in tasks["objectives"]:
         reply += "  - " + names.get(objective["description"], "unknown") + "\n"
