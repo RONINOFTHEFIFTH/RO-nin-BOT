@@ -108,18 +108,33 @@ async def quest(interaction: discord.Interaction, quest_name: str):
 
 @bot.tree.command(name="tarkprogress", description="Show my Tarkov quest progress")
 async def progress(interaction: discord.Interaction):
-    await interaction.response.defer()
-
     token = links.get(interaction.user.id)
     if token is None:
-        await interaction.followup.send("Use /link first to connect your TarkovTracker account first, enter the command with no argument to read the instructions.")
+        await interaction.response.send_message(
+            "Use `/link` first to connect your TarkovTracker account. Run the command with no arguments to read the instructions.",
+            ephemeral=True
+        )
         return
+
+    await interaction.response.defer()
+
+    data = await tarkov.fetch_progress(token)
+    tasks = (await tarkov.fetch("pvp-season/tasks"))["tasks"]
+    names = await tarkov.fetch("pvp-season/tasks_en")
+    stations = await tarkov.fetch("pvp-season/hideout")
+
+    level_names = tarkov.hideout_names(stations)
+    embed = tarkov.format_progress(data, tasks, names, level_names)
     
-    progress = await tarkov.fetch_progress(token)
-    season_tasks = (await tarkov.fetch("pvp-season/tasks"))["tasks"]
-    season_names = await tarkov.fetch("pvp-season/tasks_en")
-    reply = tarkov.format_progress(progress, season_tasks, season_names)
-    await interaction.followup.send(reply[:2000])
+    # Put the user's Discord avatar and display name at the top of the card
+    embed.set_author(
+        name=interaction.user.display_name,
+        icon_url=interaction.user.display_avatar.url
+    )
+
+    await interaction.followup.send(embed=embed)
+
+
 
 LINK_HELP = (
     "**Link your TarkovTracker account**\n"
@@ -127,7 +142,7 @@ LINK_HELP = (
     "1. Sign in at https://tarkovtracker.org\n"
     "2. Open the **API token** settings\n"
     "3. Create a token for your prefered gamemode, (season, pvp, pve) with only **read progress** ticked\n"
-    "4. Copy the token you generated, then run `/link` and paste it into `token`\n\n"
+    "4. Copy the token you generated, then run `/tarklink` and paste it into `token`\n\n"
     "Don't post your token in chat by accident like an idiot, or im gonna harvest your tark data.\n "
     "you can revoke yours on the site anytime. you can also unlink it at any time. using the /unlink command\n\n"
     "DONT SHARE YOUR FUCKIN TOKENS WITH ANYONE just link it, it goes in the bot database and is encrypted with fernet because I'm goated and not a vibecoder, the db is ignored in the .gitignore file and i literally would have no use with them personally.\n\n"
