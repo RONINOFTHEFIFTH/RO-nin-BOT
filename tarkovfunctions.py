@@ -75,3 +75,27 @@ def find_tasks(query, tasks, names):
             partial.append(task_id)
 
     return exact or partial[:5]
+
+async def fetch_progress(token):
+    headers = {"Authorization": f"Bearer {token}"}
+    async with aiohttp.ClientSession() as session:
+        async with session.get("https://api.tarkovtracker.org/progress", headers=headers) as response:
+            response.raise_for_status()
+            body = await response.json()
+    return body["data"]["tasksProgress"]
+
+def format_progress(progress, tasks, names):
+    reply = ""
+    for entry in progress:
+        quest = tasks.get(entry["id"])
+        if quest is None:
+            continue
+        elif entry.get("complete"):
+            reply += "quests' done: " + names.get(quest["name"], "unknown") + "\n"
+        elif entry.get("active"):
+            reply += "quests' active: " + names.get(quest["name"], "unknown") + "\n"
+        else:
+            reply += "other quests': " + names.get(quest["name"], "unknown") + "\n"
+
+    return reply or "No quests recorded yet"
+

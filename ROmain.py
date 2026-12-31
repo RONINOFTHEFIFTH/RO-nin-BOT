@@ -2,6 +2,7 @@ import os
 from tkinter.font import names
 import discord
 import random
+import tarklinkerDB as links
 import tarkovfunctions as tarkov
 from discord import app_commands
 from dotenv import load_dotenv
@@ -104,6 +105,60 @@ async def quest(interaction: discord.Interaction, quest_name: str):
 
     for task_id in matches:
         await interaction.followup.send(tarkov.format_tasks(tasks[task_id], names, traders, items, item_names))
+
+@bot.tree.command(name="tarkprogress", description="Show my Tarkov quest progress")
+async def progress(interaction: discord.Interaction):
+    await interaction.response.defer()
+
+    token = links.get(interaction.user.id)
+    if token is None:
+        await interaction.followup.send("Use /link first to connect your TarkovTracker account first, enter the command with no argument to read the instructions.")
+        return
+    
+    progress = await tarkov.fetch_progress(token)
+    season_tasks = (await tarkov.fetch("pvp-season/tasks"))["tasks"]
+    season_names = await tarkov.fetch("pvp-season/tasks_en")
+    reply = tarkov.format_progress(progress, season_tasks, season_names)
+    await interaction.followup.send(reply[:2000])
+
+LINK_HELP = (
+    "**Link your TarkovTracker account**\n"
+    "PLEASE READ, These are instructions on how to link your TarkovTracker account to this bot. If you don't follow these steps, the bot will not be able to read your progress.\n\n"
+    "1. Sign in at https://tarkovtracker.org\n"
+    "2. Open the **API token** settings\n"
+    "3. Create a token for your prefered gamemode, (season, pvp, pve) with only **read progress** ticked\n"
+    "4. Copy the token you generated, then run `/link` and paste it into `token`\n\n"
+    "Don't post your token in chat by accident like an idiot, or im gonna harvest your tark data.\n "
+    "you can revoke yours on the site anytime. you can also unlink it at any time. using the /unlink command\n\n"
+    "DONT SHARE YOUR FUCKIN TOKENS WITH ANYONE just link it, it goes in the bot database and is encrypted with fernet because I'm goated and not a vibecoder, the db is ignored in the .gitignore file and i literally would have no use with them personally.\n\n"
+    "dont forget to make sure your tarkovtracker is set up to your tark account, on the website, it will ask you to search your username, have you insert your log files, and then a few optional steps, and it should find your character.\n\n"
+    "once you link your account, you can use the /tarkprogress command to see your progress. if its not showing up immediatly you can refresh discord with cntr+R and it should work"
+)
+
+@bot.tree.command(name="tarklink", description="**enter this command with no argument for instructions**, Link your TarkovTracker account")
+async def link(interaction: discord.Interaction, token: str = None):
+    if token is None:
+        await interaction.response.send_message(LINK_HELP, ephemeral=True)
+        return
+    token = token.strip()    
+    if len(token) != 22:
+        await interaction.response.send_message("That token is not the right length gangster, make sure you copied it correctly from TarkovTracker, I LITERALLY wrote out instructions man.", ephemeral=True)
+        return
+    if links.get(interaction.user.id) is not None:
+        await interaction.response.send_message("You already have a token linked silly guy, if you want to change it, unlink your current token first and then run the command again with your new token.", ephemeral=True)
+        return
+    
+    links.saves(interaction.user.id, token.strip())
+    await interaction.response.send_message("Linked!", ephemeral=True)
+    
+
+@bot.tree.command(name="tarkunlink", description="Unlink your TarkovTracker account")
+async def unlink(interaction: discord.Interaction):
+    links.delete(interaction.user.id)
+    if links.get(interaction.user.id) is None:
+        await interaction.response.send_message("Unlinked!", ephemeral=True)
+    else:
+        await interaction.response.send_message("Failed to unlink. probably shoot me a message and I'll figure it out. god I hope this doesnt ever throw.", ephemeral=True)
 
 
 bot.run(TOKEN)
