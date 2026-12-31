@@ -22,7 +22,27 @@ def format_price(item):
         return "no flea data"
     return f"{item['avg24hPrice']:,} RUB"
 
-def find_items(query, items, names):
+def price_card(item, season_item, names, traders):
+    embed = discord.Embed(
+        title=names.get(item["name"], item["normalizedName"]),
+        url=item["wikiLink"],
+        color=discord.Color.gold(),
+    )
+    embed.set_thumbnail(url=item["iconLink"])
+    embed.add_field(name="Flea (Regular)", value=format_price(item))
+    embed.add_field(name="Flea (Season)", value=format_price(season_item))
+
+    # the offer with the highest ruble value, or None if no trader buys it
+    best = max(item["sellToTrader"], key=lambda offer: offer["priceRUB"], default=None)
+    if best:
+        who = traders[best["trader"]]["normalizedName"].title()
+        per_slot = best["priceRUB"] // (item["width"] * item["height"])
+        embed.add_field(name="Best trader", value=f"{who}: {best['priceRUB']:,} RUB", inline=False)
+        embed.add_field(name="Trader value per slot", value=f"{per_slot:,} RUB")
+
+    return embed
+
+def find_items(query, items, names,):
     typed = query.lower().strip()
     search = typed.replace(" ", "-")
     exact, partial = [], []
@@ -36,31 +56,28 @@ def find_items(query, items, names):
 
     return exact or partial[:5]
 
-def format_tasks(tasks, names, traders, items, item_names):
-    trader = traders[tasks["trader"]]
-    reply = names.get(tasks["name"], tasks["normalizedName"]) + "\n"
-    reply += f"Required level: {tasks['minPlayerLevel']}\n"
-    reply += "From Trader: " + trader["normalizedName"].title() + "\n"
+def format_quest(quest, names, traders, items, item_names):
+    trader = traders[quest["trader"]]["normalizedName"].title()
 
-    for objective in tasks["objectives"]:
-        reply += "  - " + names.get(objective["description"], "unknown") + "\n"
+    lines = [f"### {trader} · Level {quest['minPlayerLevel']}", "### 📋 Objectives"]
+    for objective in quest["objectives"]:
+        lines.append("• " + names.get(objective["description"], "Unknown"))
 
-    rewards = tasks["finishRewards"]
-    reply += "Rewards:\n"
-    reply += f"  XP: {tasks['experience']:,}\n"
-
+    rewards = quest["finishRewards"]
+    lines += ["### 🎁 Rewards", f"• {quest['experience']:,} XP"]
     for rep in rewards["traderStanding"]:
         who = traders[rep["trader"]]["normalizedName"].title()
-        reply += f"  {who} rep: {rep['standing']:+}\n"
-
+        lines.append(f"• {who} rep {rep['standing']:+}")
     for reward in rewards["items"]:
-        item = items[reward["item"]]                  # which key holds the ID?
-        name = item_names.get(item["shortName"], "unknown")
-        reply += f"  {reward['count']}x {name}\n"
+        item = items[reward["item"]]
+        lines.append(f"• {reward['count']:,}x {item_names.get(item['name'], 'Unknown')}")
 
-    reply += "Wiki: " + tasks["wikiLink"] + "\n"
-
-    return reply
+    return discord.Embed(
+        title=names.get(quest["name"], quest["normalizedName"]),
+        url=quest["wikiLink"],            # makes the title a link to the wiki
+        description="\n".join(lines)[:4096],
+        color=discord.Color.gold(),
+    )
 
 
 def find_tasks(query, tasks, names):

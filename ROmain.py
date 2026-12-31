@@ -73,21 +73,17 @@ async def price(interaction: discord.Interaction, item_name: str):
     regular = (await tarkov.fetch("regular/items"))["items"]
     season = (await tarkov.fetch("pvp-season/items"))["items"]
     names = await tarkov.fetch("regular/items_en")
+    traders = await tarkov.fetch("regular/traders")
 
     matches = tarkov.find_items(item_name, regular, names)
     if not matches:
         await interaction.followup.send("No item found")
         return
 
-    reply = ""
     for item_id in matches:
-        item = regular[item_id]
-        reply += names.get(item["name"], item["normalizedName"]) + "\n"
-        reply += "  Regular: " + tarkov.format_price(item) + "\n"
-        reply += "  Season:  " + tarkov.format_price(season.get(item_id)) + "\n"
+        embed = tarkov.price_card(regular[item_id], season.get(item_id), names, traders)
+        await interaction.followup.send(embed=embed)
 
-
-    await interaction.followup.send(reply)
 
 @bot.tree.command(name="tarkquest", description="Look up a Tarkov quest")
 async def quest(interaction: discord.Interaction, quest_name: str):
@@ -104,14 +100,15 @@ async def quest(interaction: discord.Interaction, quest_name: str):
         return
 
     for task_id in matches:
-        await interaction.followup.send(tarkov.format_tasks(tasks[task_id], names, traders, items, item_names))
+        embed = tarkov.format_quest(tasks[task_id], names, traders, items, item_names)
+        await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="tarkprogress", description="Show my Tarkov quest progress")
+@bot.tree.command(name="tarkprogress", description="Show my Tarkov general progress, link token with /tarklink first")
 async def progress(interaction: discord.Interaction):
     token = links.get(interaction.user.id)
     if token is None:
         await interaction.response.send_message(
-            "Use `/link` first to connect your TarkovTracker account. Run the command with no arguments to read the instructions.",
+            "Use `/tarklink` first to connect your TarkovTracker account. Run the command with no arguments to read the instructions.",
             ephemeral=True
         )
         return
